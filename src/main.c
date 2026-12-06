@@ -1,3 +1,4 @@
+#include "../include/main.h"
 #include "../include/chip8.h"
 #include "../include/loader.h"
 #include "../include/platform.h"
@@ -70,6 +71,9 @@ int main(int argc, char *argv[]) {
 
   PlatformEvent event = {.event_type = 0,
                          .key_index.index = 0}; /* make memory checkers happy */
+
+  HostState host_state = RUNNING;
+  bool fetched_cycle = false;
   /* game loop */
   while (!quit) {
 
@@ -81,6 +85,8 @@ int main(int argc, char *argv[]) {
         chip8.keyboard[event.key_index.index] = 1;
       } else if (event.event_type == KEY_RELEASED_EVENT) {
         chip8.keyboard[event.key_index.index] = 0;
+      } else if (event.event_type == DEBUG_EVENT) {
+        host_state = event.key_index.index;
       }
     }
 
@@ -92,20 +98,33 @@ int main(int argc, char *argv[]) {
     prev = current;
 
     // update accu times
-    accu_cpu += frame_time;
-    accu_timer += frame_time;
+    if (host_state == RUNNING || host_state == STEP_ONCE) {
+
+      accu_cpu += frame_time;
+      accu_timer += frame_time;
+    }
 
     // update physical simulation logic
-    while (accu_cpu >= dt_cpu) {
+    while ((host_state == RUNNING || host_state == STEP_ONCE) &&
+           accu_cpu >= dt_cpu) {
       int not_cycled = chip8_cycle(&chip8);
       if (not_cycled) {
         fprintf(stderr, "Emulated CPU suffered internal error.\n");
         goto exit_routine;
       }
       accu_cpu -= dt_cpu;
+      if (host_state == STEP_ONCE) {
+
+        fetched_cycle = true;
+#if DEBUG
+        printf("HIT\n");
+#endif
+        break;
+      }
     }
 
-    while (accu_timer >= dt_timer) {
+    while ((host_state == RUNNING || host_state == STEP_ONCE) &&
+           accu_timer >= dt_timer) {
       // NOTE: since dt and st are unsigned this is false only when both are
       // unset
 
@@ -116,11 +135,15 @@ int main(int argc, char *argv[]) {
         chip8.st--;
       }
       accu_timer -= dt_timer;
+      if (host_state == STEP_ONCE) {
+        break;
+      }
     }
 
-    platform_make_beep(platform, chip8.st > 0);
+    if (host_state == RUNNING || host_state == STEP_ONCE)
+      platform_make_beep(platform, chip8.st > 0);
 
-    if (chip8.draw_flag) {
+    if ((host_state == RUNNING || host_state == STEP_ONCE) && chip8.draw_flag) {
       int not_rendered = platform_render_frame(platform, chip8.screen,
                                                chip8_config.screen_width,
                                                chip8_config.screen_height);
@@ -129,6 +152,11 @@ int main(int argc, char *argv[]) {
         goto exit_routine;
       }
       chip8.draw_flag = 0;
+    }
+
+    if (host_state == STEP_ONCE && fetched_cycle) {
+      fetched_cycle = false;
+      host_state = PAUSED;
     }
 
     /* Sleep the rest of time frame. */

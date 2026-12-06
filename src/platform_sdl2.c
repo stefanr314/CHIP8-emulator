@@ -1,3 +1,4 @@
+#include "../include/main.h"
 #include "../include/platform.h"
 #include <SDL.h>
 #include <SDL_audio.h>
@@ -80,6 +81,18 @@ static inline int scancode_to_hex_keyboard_index(SDL_Scancode scancode) {
     return 0x0b;
   } else if (scancode == SDL_SCANCODE_V) {
     return 0x0f;
+  }
+
+  return -1;
+}
+
+static inline int scancode_to_debug_index(SDL_Scancode scancode) {
+  if (scancode == SDL_SCANCODE_P) {
+    return PAUSED;
+  } else if (scancode == SDL_SCANCODE_U) {
+    return RUNNING;
+  } else if (scancode == SDL_SCANCODE_SPACE) {
+    return STEP_ONCE;
   }
 
   return -1;
@@ -378,6 +391,12 @@ int platform_poll_event(PlatformEvent *event) {
           (inx = scancode_to_hex_keyboard_index(scancode)) != -1) {
 
         event->event_type = KEY_PRESSED_EVENT;
+        event->key_index.index = (uint8_t)inx;
+        return 1;
+      }
+      if (!sdl_event.key.repeat &&
+          (inx = scancode_to_debug_index(scancode)) != -1) {
+        event->event_type = DEBUG_EVENT;
         event->key_index.index = (uint8_t)inx;
         return 1;
       }
