@@ -1,6 +1,7 @@
 #ifndef PLATFORM_H
 #define PLATFORM_H 1
 #include <stdint.h>
+
 /* Abstract Data Type definition */
 typedef struct Platform Platform;
 
@@ -9,6 +10,7 @@ typedef enum PlatformEventType {
   EMULATOR_QUIT_EVENT,
   KEY_PRESSED_EVENT,
   KEY_RELEASED_EVENT,
+  DEBUG_EVENT,
 } PlatformEventType;
 
 typedef struct PlatformEvent {
@@ -19,6 +21,7 @@ typedef struct PlatformEvent {
 } PlatformEvent;
 
 /* Platform API */
+
 /* Function for creating the platform responsible for working with variety of
  * different drivers of subsystems e.g. graphics, audio, timers, keyboard, etc.
  *
