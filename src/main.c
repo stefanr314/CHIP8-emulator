@@ -44,6 +44,11 @@ int main(int argc, char *argv[]) {
   Platform *platform =
       platform_create("CHIP8 - Emulator", chip8_config.screen_width,
                       chip8_config.screen_height, 15);
+  if (!platform) {
+    fprintf(stderr, "Error upon loading the platform for communication with "
+                    "variety of hw subsystems. Terminating...\n");
+    return EXIT_FAILURE;
+  }
 
   double dt_cpu = 1.0 / chip8_config.simulation_hz;
   double dt_timer = 1.0 / chip8_config.timer_hz;
@@ -113,7 +118,6 @@ int main(int argc, char *argv[]) {
       accu_timer -= dt_timer;
     }
 
-    // FIXME: is this the way...
     platform_make_beep(platform, chip8.st > 0);
 
     if (chip8.draw_flag) {

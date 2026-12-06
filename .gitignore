@@ -2,6 +2,9 @@
 build/
 bin/
 
+# local rom files
+roms/local_games/
+
 # object files
 *.o
 *.obj
