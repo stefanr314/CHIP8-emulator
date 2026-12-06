@@ -204,6 +204,9 @@ error_routine:
  * (Trampoline pattern).
  */
 static void audio_dispatch_callback(void *userdata, uint8_t *stream, int len) {
+  if (len < 0) {
+    return; // NOTE: silence error
+  }
   ((AudioData *)userdata)->strategy(userdata, stream, len);
 }
 
