@@ -2,7 +2,6 @@
 #define LOADER_H 1
 #include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 
