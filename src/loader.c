@@ -1,5 +1,6 @@
 #include "../include/loader.h"
 #include <stddef.h>
+#include <stdio.h>
 #include <stdlib.h>
 
 typedef enum {
@@ -22,6 +23,7 @@ static inline RomValidationStatus chip8_file_validation(off_t fileSize,
     return FILE_TOO_SMALL;
   }
 
+  // NOTE: instruction should be alligned at even addresses, but data may not be
   // if (fileSize % 2 != 0) {
   //   return FILE_CORRUPTED;
   // }
@@ -111,9 +113,10 @@ FILE_ERROR:
 
 void print_hex_dump(void *memory, int bytes) {
   unsigned char *mem = (unsigned char *)memory;
+  printf("%p\t", mem);
   for (int i = 0; i < bytes; i += 2) {
     if (i != 0 && i % 16 == 0) {
-      printf("\n");
+      printf("\n%p\t", &mem[i]);
     }
     printf("%.2x%.2x ", mem[i], mem[i + 1]);
   }
