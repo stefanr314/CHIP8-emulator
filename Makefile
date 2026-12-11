@@ -24,7 +24,7 @@ SDL_CFLAGS := $(shell pkgconf --cflags sdl2)
 SDL_LIBS := $(shell pkgconf --libs sdl2)
 
 LDLIBS := $(SDL_LIBS)
-LDFLAGS :=
+LDFLAGS := -fno-common
 
 ALL_CFLAGS := $(CFLAGS) $(SDL_CFLAGS)
 

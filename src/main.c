@@ -1,12 +1,17 @@
 #include "../include/main.h"
 #include "../include/chip8.h"
+#include "../include/disas.h"
 #include "../include/loader.h"
 #include "../include/platform.h"
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
+
+#define ARR_LEN(arr) (sizeof((arr)) / sizeof((arr)[0]))
 
 int main(int argc, char *argv[]) {
   if (argc < 2) {
@@ -26,18 +31,37 @@ int main(int argc, char *argv[]) {
 
   Chip8 chip8;
   // load the config for chip8
-  Chip8Config chip8_config = CONFIG_PRESETS[0]; /* NOTE: hardcode it for now */
+  Chip8Config chip8_config =
+      CONFIG_PRESETS[ORIGINAL_CHIP8]; /* NOTE: hardcode it for now */
 
   // init the chip8 to proper configuration
   (void)init_chip8(&chip8, &chip8_config);
 
   // load the rom in the memory
-  int notLoaded =
+  size_t rom_size = 0;
+  int not_loaded =
       load_rom_file(filename, &chip8.memory[chip8_config.entry_point_addr],
-                    NULL, chip8_config.max_rom_size);
-  if (notLoaded) {
+                    &rom_size, chip8_config.max_rom_size);
+  if (not_loaded) {
     return EXIT_FAILURE;
   }
+
+  // // loop through the loaded file until all bytes have been read
+  char mnemo[100] = {0};
+  size_t mn_sz = ARR_LEN(mnemo);
+  printf("\n------------- DISASSEMBLY SECTION -------------\n");
+  printf("\n%-16s%-16s%-16s\n", "Address", "Instruction", "Mnemo");
+  for (; chip8.pc < rom_size + chip8_config.entry_point_addr; chip8.pc += 2) {
+    memset((void *)mnemo, 0, mn_sz);
+    uint16_t op =
+        (uint16_t)(chip8.memory[chip8.pc] << 8) | (chip8.memory[chip8.pc + 1]);
+
+    chip8_disassemble(op, &mnemo[0], mn_sz);
+    // print the format pc | op | mnemo
+    printf("%#.4x\t\t%#.4x\t\t%s\n", chip8.pc, op, mnemo);
+  }
+
+  chip8.pc = (uint16_t)chip8_config.entry_point_addr;
 
   printf("\nLets play some games, shall we...\n");
 

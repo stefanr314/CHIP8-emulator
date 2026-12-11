@@ -113,6 +113,7 @@ FILE_ERROR:
 
 void print_hex_dump(void *memory, int bytes) {
   unsigned char *mem = (unsigned char *)memory;
+  printf("\n------------- HEXDUMP SECTION -------------\n");
   printf("%p\t", mem);
   for (int i = 0; i < bytes; i += 2) {
     if (i != 0 && i % 16 == 0) {
@@ -120,4 +121,5 @@ void print_hex_dump(void *memory, int bytes) {
     }
     printf("%.2x%.2x ", mem[i], mem[i + 1]);
   }
+  printf("\n");
 }
