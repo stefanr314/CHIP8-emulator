@@ -73,10 +73,10 @@
 
 /* Types definitions. */
 typedef enum {
-  ORIGINAL_CHIP8, /* COSMAC VIP original machine*/
-  SCHIP,          /* SUPER-CHIP, CHIP-48 add-ons*/
-  ETI660,         /* ETI600 machine */
-  XO_CHIP,        /* TODO: */
+  ORIGINAL_CHIP8 = 0, /* COSMAC VIP original machine*/
+  SCHIP,              /* SUPER-CHIP, CHIP-48 add-ons*/
+  ETI660,             /* ETI600 machine */
+  XO_CHIP,            /* TODO: */
 } Chip8Model;
 
 typedef struct {
