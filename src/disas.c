@@ -15,7 +15,7 @@ int chip8_disassemble(uint16_t opcode, char *restrict buffer, size_t cap) {
 
   size_t ins_size = ARR_LEN(INSTRUCTIONS);
   size_t opr_size = sizeof(INSTRUCTIONS[0].operands);
-  size_t maxlen = cap;
+  size_t len = cap;
 
   for (size_t i = 0; i < ins_size; i++) {
     Instruction ins = INSTRUCTIONS[i];
@@ -23,61 +23,68 @@ int chip8_disassemble(uint16_t opcode, char *restrict buffer, size_t cap) {
       continue;
     }
 
-    int wr = snprintf(buffer, maxlen, "%-5s", ins.mnemo);
+    int wr = snprintf(buffer, len, "%-5s", ins.mnemo);
     char *wr_buff = buffer;
     for (size_t i = 0; i < opr_size; i++) {
       if (wr < 0) {
         goto error_routine;
       }
-      if ((size_t)wr > maxlen) {
+      if ((size_t)wr > len) {
         goto error_routine;
       }
 
-      maxlen -= (size_t)wr;
+      len -= (size_t)wr;
       wr_buff += wr;
       switch (ins.operands[i]) {
       case '-':
         break;
       case 'x':
-        wr = snprintf(wr_buff, maxlen, "%s v%hhd", i ? "," : "", x);
+        wr = snprintf(wr_buff, len, "%s v%hhd", i ? "," : "", x);
         break;
       case 'y':
-        wr = snprintf(wr_buff, maxlen, "%s v%hhd", i ? "," : "", y);
+        wr = snprintf(wr_buff, len, "%s v%hhd", i ? "," : "", y);
         break;
       case '4':
-        wr = snprintf(wr_buff, maxlen, "%s %hhd", i ? "," : "", n);
+        wr = snprintf(wr_buff, len, "%s %hhd", i ? "," : "", n);
         break;
       case '8':
-        wr = snprintf(wr_buff, maxlen, "%s %#.2x", i ? "," : "", nn);
+        wr = snprintf(wr_buff, len, "%s %#.2x", i ? "," : "", nn);
         break;
       case 'c':
-        wr = snprintf(wr_buff, maxlen, "%s %#.3x", i ? "," : "", nnn);
+        wr = snprintf(wr_buff, len, "%s %#.3x", i ? "," : "", nnn);
         break;
       case 'i':
-        wr = snprintf(wr_buff, maxlen, "%s i", i ? "," : "");
+        wr = snprintf(wr_buff, len, "%s i", i ? "," : "");
         break;
       case 't':
-        wr = snprintf(wr_buff, maxlen, "%s dt", i ? "," : "");
+        wr = snprintf(wr_buff, len, "%s dt", i ? "," : "");
         break;
       case 's':
-        wr = snprintf(wr_buff, maxlen, "%s ds", i ? "," : "");
+        wr = snprintf(wr_buff, len, "%s ds", i ? "," : "");
         break;
       case 'f':
-        wr = snprintf(wr_buff, maxlen, "%s f", i ? "," : "");
+        wr = snprintf(wr_buff, len, "%s f", i ? "," : "");
         break;
       case 'b':
-        wr = snprintf(wr_buff, maxlen, "%s b", i ? "," : "");
+        wr = snprintf(wr_buff, len, "%s b", i ? "," : "");
         break;
       case '[':
-        wr = snprintf(wr_buff, maxlen, "%s [i]", i ? "," : "");
+        wr = snprintf(wr_buff, len, "%s [i]", i ? "," : "");
         break;
       case 'k':
-        wr = snprintf(wr_buff, maxlen, "%s k", i ? "," : "");
+        wr = snprintf(wr_buff, len, "%s k", i ? "," : "");
         break;
       case '0':
-        wr = snprintf(wr_buff, maxlen, "%s %#.4x", i ? "," : "", opcode);
+        wr = snprintf(wr_buff, len, "%s %#.4x", i ? "," : "", opcode);
         break;
       }
+    }
+
+    if (wr < 0) {
+      goto error_routine;
+    }
+    if ((size_t)wr > len) {
+      goto error_routine;
     }
 
     return EXIT_SUCCESS;

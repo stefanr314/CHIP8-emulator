@@ -47,7 +47,7 @@ int main(int argc, char *argv[]) {
   }
 
   // // loop through the loaded file until all bytes have been read
-  char mnemo[100] = {0};
+  char mnemo[50] = {0};
   size_t mn_sz = ARR_LEN(mnemo);
   printf("\n------------- DISASSEMBLY SECTION -------------\n");
   printf("\n%-16s%-16s%-16s\n", "Address", "Instruction", "Mnemo");
@@ -56,7 +56,11 @@ int main(int argc, char *argv[]) {
     uint16_t op =
         (uint16_t)(chip8.memory[chip8.pc] << 8) | (chip8.memory[chip8.pc + 1]);
 
-    chip8_disassemble(op, &mnemo[0], mn_sz);
+    int st = chip8_disassemble(op, &mnemo[0], mn_sz);
+    if (st) {
+      printf("Error upon disassebling. Terminating the output.\n");
+      break;
+    }
     // print the format pc | op | mnemo
     printf("%#.4x\t\t%#.4x\t\t%s\n", chip8.pc, op, mnemo);
   }
