@@ -12,6 +12,36 @@
 #include <time.h>
 
 #define ARR_LEN(arr) (sizeof((arr)) / sizeof((arr)[0]))
+#define STATE_ACTIVE(host_state)                                               \
+  ((host_state) == RUNNING || (host_state) == STEP_ONCE)
+#define BP_i(addr) ((addr) >> 3)
+#define BP_bit(addr) (1u << ((addr) & 7))
+
+/*
+ * breakpoints array; each B of array holds 8 addresses of chip8 memory; to
+ * check whether address has breakpoint on it firstly search for proper index of
+ * array (divide by 8) and the find the right bit (i.e. address);
+ * */
+static uint8_t breakpoints[512] = {0};
+
+static inline bool is_breakpoint(const uint16_t pc) {
+  if (pc >= CHIP8_RAM_SIZE)
+    return false;
+  return breakpoints[BP_i(pc)] & BP_bit(pc);
+}
+
+static inline void set_breakpoint(const uint16_t addr) {
+  if (addr >= CHIP8_RAM_SIZE)
+    return;
+  breakpoints[BP_i(addr)] |= BP_bit(addr);
+}
+
+static inline void clear_breakpoint(const uint16_t addr) {
+  if (addr >= CHIP8_RAM_SIZE)
+    return;
+
+  breakpoints[BP_i(addr)] &= ~(BP_bit(addr));
+}
 
 int main(int argc, char *argv[]) {
   if (argc < 2) {
@@ -100,8 +130,12 @@ int main(int argc, char *argv[]) {
   PlatformEvent event = {.event_type = 0,
                          .key_index.index = 0}; /* make memory checkers happy */
 
-  HostState host_state = RUNNING;
+  set_breakpoint(0x200);
+  HostState host_state =
+      (is_breakpoint(chip8.pc) || is_breakpoint(chip8.pc + 1)) ? PAUSED
+                                                               : RUNNING;
   bool fetched_cycle = false;
+
   /* game loop */
   while (!quit) {
 
@@ -126,33 +160,40 @@ int main(int argc, char *argv[]) {
     prev = current;
 
     // update accu times
-    if (host_state == RUNNING || host_state == STEP_ONCE) {
+    if (STATE_ACTIVE(host_state)) {
 
       accu_cpu += frame_time;
       accu_timer += frame_time;
     }
 
     // update physical simulation logic
-    while ((host_state == RUNNING || host_state == STEP_ONCE) &&
-           accu_cpu >= dt_cpu) {
+    while ((STATE_ACTIVE(host_state)) && accu_cpu >= dt_cpu) {
       int not_cycled = chip8_cycle(&chip8);
+
       if (not_cycled) {
         fprintf(stderr, "Emulated CPU suffered internal error.\n");
         goto exit_routine;
       }
+
+      if (host_state == RUNNING &&
+          (is_breakpoint(chip8.pc) ||
+           is_breakpoint(chip8.pc + 1))) { /* instruction are of 2B */
+        host_state = PAUSED;
+        goto cpu_exit;
+      }
+
       accu_cpu -= dt_cpu;
       if (host_state == STEP_ONCE) {
-
         fetched_cycle = true;
 #if DEBUG
         printf("HIT\n");
 #endif
-        break;
+        goto cpu_exit;
       }
     }
+  cpu_exit:;
 
-    while ((host_state == RUNNING || host_state == STEP_ONCE) &&
-           accu_timer >= dt_timer) {
+    while ((STATE_ACTIVE(host_state)) && accu_timer >= dt_timer) {
       // NOTE: since dt and st are unsigned this is false only when both are
       // unset
 
@@ -168,10 +209,10 @@ int main(int argc, char *argv[]) {
       }
     }
 
-    if (host_state == RUNNING || host_state == STEP_ONCE)
+    if (STATE_ACTIVE(host_state))
       platform_make_beep(platform, chip8.st > 0);
 
-    if ((host_state == RUNNING || host_state == STEP_ONCE) && chip8.draw_flag) {
+    if ((STATE_ACTIVE(host_state)) && chip8.draw_flag) {
       int not_rendered = platform_render_frame(platform, chip8.screen,
                                                chip8_config.screen_width,
                                                chip8_config.screen_height);
@@ -190,11 +231,14 @@ int main(int argc, char *argv[]) {
     /* Sleep the rest of time frame. */
     uint64_t elapsed_ticks = platform_get_ticks() - current;
     double elapsed_sec = (double)elapsed_ticks / clock_frequency;
+
     if (elapsed_sec < MIN_FRAME_TIME) {
       double gap_ms = (MIN_FRAME_TIME - elapsed_sec) * 1000.0;
       platform_sleep_ms((uint32_t)gap_ms); /* gap drift caught by accumulators*/
     }
   }
+
+  clear_breakpoint(0x200);
 
 exit_routine:
   platform_destroy(platform);
