@@ -1,6 +1,8 @@
 #include "../include/main.h"
 #include "../include/chip8.h"
+#include "../include/debug_view.h"
 #include "../include/disas.h"
+#include "../include/hud_debugger.h"
 #include "../include/loader.h"
 #include "../include/platform.h"
 #include <stdbool.h>
@@ -22,6 +24,12 @@
 #define BP_i(addr) ((addr) >> 3)
 #define BP_bit(addr) (1u << ((addr) & 7))
 
+typedef enum {
+  HUD = 0,
+} Debuggers;
+
+static const DebugViewConstructor DEBUG_CONSTRUCTORS[] = {
+    [HUD] = hud_debugger_constructor};
 /*
  * breakpoints array; each B of array holds 8 addresses of chip8 memory; to
  * check whether address has breakpoint on it firstly search for proper index of
@@ -62,12 +70,14 @@ int main(int argc, char *argv[]) {
     return EXIT_FAILURE;
   }
 
-  char *filename = argv[1];
+  const char *filename = argv[1];
 
   Chip8 chip8;
   // load the config for chip8
-  Chip8Config chip8_config =
+  const Chip8Config chip8_config =
       CONFIG_PRESETS[ORIGINAL_CHIP8]; /* NOTE: hardcode it for now */
+
+  const Debuggers debugger_const = HUD; // NOTE: hardcode it for now
 
   // init the chip8 to proper configuration
   (void)init_chip8(&chip8, &chip8_config);
@@ -112,6 +122,13 @@ int main(int argc, char *argv[]) {
     fprintf(stderr, "Error upon loading the platform for communication with "
                     "variety of hw subsystems. Terminating...\n");
     return EXIT_FAILURE;
+  }
+
+  /* init debugger */
+  DebugView *debugger = DEBUG_CONSTRUCTORS[debugger_const]();
+  if (!debugger) {
+    fprintf(stderr, "Debugger failed to initialize.\n");
+    return EXIT_FAILURE; // TODO: implement proceeding without deb
   }
 
   int exit_status = EXIT_SUCCESS;
@@ -243,9 +260,9 @@ int main(int argc, char *argv[]) {
     }
   }
 
-  clear_breakpoint(0x200);
-
 exit_routine:
+  clear_breakpoint(0x200);
+  debug_view_destroy(debugger);
   platform_destroy(platform);
 
   return exit_status;
