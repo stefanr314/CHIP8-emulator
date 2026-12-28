@@ -1,5 +1,6 @@
 #ifndef DEBUG_VIEW_H
 #define DEBUG_VIEW_H 1
+
 #include "chip8.h"
 #include "main.h"
 
@@ -7,8 +8,8 @@ typedef struct Chip8Snapshot {
   const Chip8 *chip8;
   HostState chip8_state;
 } Chip8Snapshot;
-typedef struct DebugView DebugView;
 
+typedef struct DebugView DebugView;
 typedef struct DebugViewOps {
   void (*render)(DebugView *self, const Chip8Snapshot *state);
   void (*destroy)(DebugView *self);
