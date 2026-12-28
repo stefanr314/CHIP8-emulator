@@ -12,8 +12,13 @@
 #include <time.h>
 
 #define ARR_LEN(arr) (sizeof((arr)) / sizeof((arr)[0]))
+
 #define STATE_ACTIVE(host_state)                                               \
   ((host_state) == RUNNING || (host_state) == STEP_ONCE)
+
+#define STATE_PAUSED(host_state) ((host_state) == PAUSED)
+#define STATE_STEP_ONCE(host_state) ((host_state) == STEP_ONCE)
+
 #define BP_i(addr) ((addr) >> 3)
 #define BP_bit(addr) (1u << ((addr) & 7))
 
@@ -109,6 +114,8 @@ int main(int argc, char *argv[]) {
     return EXIT_FAILURE;
   }
 
+  int exit_status = EXIT_SUCCESS;
+
   double dt_cpu = 1.0 / chip8_config.simulation_hz;
   double dt_timer = 1.0 / chip8_config.timer_hz;
   double accu_cpu = 0.0;
@@ -134,8 +141,6 @@ int main(int argc, char *argv[]) {
   HostState host_state =
       (is_breakpoint(chip8.pc) || is_breakpoint(chip8.pc + 1)) ? PAUSED
                                                                : RUNNING;
-  bool fetched_cycle = false;
-
   /* game loop */
   while (!quit) {
 
@@ -159,37 +164,36 @@ int main(int argc, char *argv[]) {
     }
     prev = current;
 
-    // update accu times
-    if (STATE_ACTIVE(host_state)) {
-
-      accu_cpu += frame_time;
-      accu_timer += frame_time;
+    if (STATE_PAUSED(host_state)) {
+      accu_cpu = 0;
     }
 
-    // update physical simulation logic
+    /* update accu times */
+    if (STATE_ACTIVE(host_state)) {
+      accu_cpu = STATE_STEP_ONCE(host_state) ? dt_cpu : (accu_cpu + frame_time);
+      accu_timer += STATE_STEP_ONCE(host_state) ? dt_cpu : frame_time;
+    }
+
+    /* update physical simulation logic */
     while ((STATE_ACTIVE(host_state)) && accu_cpu >= dt_cpu) {
       int not_cycled = chip8_cycle(&chip8);
 
       if (not_cycled) {
         fprintf(stderr, "Emulated CPU suffered internal error.\n");
+        exit_status = EXIT_FAILURE;
         goto exit_routine;
       }
 
+      /* check breakpoints */
       if (host_state == RUNNING &&
           (is_breakpoint(chip8.pc) ||
            is_breakpoint(chip8.pc + 1))) { /* instruction are of 2B */
         host_state = PAUSED;
+        accu_cpu = 0;
         goto cpu_exit;
       }
 
       accu_cpu -= dt_cpu;
-      if (host_state == STEP_ONCE) {
-        fetched_cycle = true;
-#if DEBUG
-        printf("HIT\n");
-#endif
-        goto cpu_exit;
-      }
     }
   cpu_exit:;
 
@@ -203,29 +207,30 @@ int main(int argc, char *argv[]) {
       if (chip8.st > 0) {
         chip8.st--;
       }
+
       accu_timer -= dt_timer;
       if (host_state == STEP_ONCE) {
         break;
       }
     }
 
-    if (STATE_ACTIVE(host_state))
-      platform_make_beep(platform, chip8.st > 0);
+    platform_make_beep(platform, STATE_ACTIVE(host_state) && chip8.st > 0);
 
-    if ((STATE_ACTIVE(host_state)) && chip8.draw_flag) {
+    if (chip8.draw_flag) {
       int not_rendered = platform_render_frame(platform, chip8.screen,
                                                chip8_config.screen_width,
                                                chip8_config.screen_height);
       if (not_rendered) {
         fprintf(stderr, "Renderer suffered critical error terminating...");
+        exit_status = EXIT_FAILURE;
         goto exit_routine;
       }
       chip8.draw_flag = 0;
     }
 
-    if (host_state == STEP_ONCE && fetched_cycle) {
-      fetched_cycle = false;
+    if (host_state == STEP_ONCE) {
       host_state = PAUSED;
+      accu_cpu = 0;
     }
 
     /* Sleep the rest of time frame. */
@@ -243,5 +248,5 @@ int main(int argc, char *argv[]) {
 exit_routine:
   platform_destroy(platform);
 
-  return EXIT_SUCCESS;
+  return exit_status;
 }
