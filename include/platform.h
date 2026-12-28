@@ -1,5 +1,6 @@
 #ifndef PLATFORM_H
 #define PLATFORM_H 1
+#include <stdbool.h>
 #include <stdint.h>
 
 /* Abstract Data Type definition */
@@ -86,5 +87,5 @@ extern void platform_sleep_ms(uint32_t ms);
  * */
 extern int platform_poll_event(PlatformEvent *event);
 
-extern void platform_make_beep(Platform *platform, int beep_active);
+extern void platform_make_beep(Platform *platform, bool beep_active);
 #endif // !PLATFORM_H

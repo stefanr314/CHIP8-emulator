@@ -358,10 +358,10 @@ int platform_render_frame(Platform *platform, const uint8_t *framebuffer,
   return status;
 }
 
-void platform_make_beep(Platform *platform, int beep_active) {
+void platform_make_beep(Platform *platform, bool beep_active) {
 
   SDL_LockAudioDevice(platform->audio_dev);
-  platform->audio_data.beep_active = (bool)beep_active;
+  platform->audio_data.beep_active = beep_active;
   SDL_UnlockAudioDevice(platform->audio_dev);
 }
 
