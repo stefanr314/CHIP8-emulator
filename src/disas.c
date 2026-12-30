@@ -26,10 +26,7 @@ int chip8_disassemble(uint16_t opcode, char *restrict buffer, size_t cap) {
     int wr = snprintf(buffer, len, "%-5s", ins.mnemo);
     char *wr_buff = buffer;
     for (size_t i = 0; i < opr_size; i++) {
-      if (wr < 0) {
-        goto error_routine;
-      }
-      if ((size_t)wr > len) {
+      if (wr < 0 || (size_t)wr >= len) {
         goto error_routine;
       }
 
@@ -80,11 +77,8 @@ int chip8_disassemble(uint16_t opcode, char *restrict buffer, size_t cap) {
       }
     }
 
-    if (wr < 0) {
-      goto error_routine;
-    }
-    if ((size_t)wr > len) {
-      goto error_routine;
+    if (wr < 0 || (size_t)wr >= len) {
+      return EXIT_FAILURE;
     }
 
     return EXIT_SUCCESS;
